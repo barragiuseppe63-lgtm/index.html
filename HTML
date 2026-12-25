@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="auto">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ScortaFacile</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#050608">
+  <!-- Librerie esterne: Barcode compatibile iPhone + OCR Lotto/Scadenza -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    /* TEMA SCURO OSSIDIANA & CHAMPAGNE-ORO (Predefinito) */
+    :root, [data-theme="dark"] {
+      --bg: #050608;
+      --surface: #0c0e12;
+      --inner-card: #14171d;
+      --outer-frame: #c6a869; /* Champagne-oro */
+      --inner-frame: #272c36;
+      --text: #f8f5ef;
+      --muted: #9ba3b0;
+      --accent: #c6a869;
+      --accent-text: #050608;
+      --ok: #2ecc71;
+      --ok-bg: #0e2e1d;
+      --warn: #f5b041;
+      --warn-bg: #3b2606;
+      --danger: #e74c3c;
+      --danger-bg: #3b0f0c;
+      --input-bg: #0a0c10;
+      --bar-bg: rgba(5, 6, 8, 0.94);
+    }
+
+    /* TEMA CHIARO AVORIO & ESPRESSO */
+    [data-theme="light"] {
+      --bg: #f6f3ed;
+      --surface: #efeae1;
+      --inner-card: #ffffff;
+      --outer-frame: #2f241d; /* Espresso */
+      --inner-frame: #d8cfc2;
+      --text: #1f1712;
+      --muted: #6e6258;
+      --accent: #2f241d;
+      --accent-text: #f6f3ed;
+      --ok: #1e7e46;
+      --ok-bg: #e1f3e8;
+      --warn: #9e6305;
+      --warn-bg: #fbf0d9;
+      --danger: #a9281d;
+      --danger-bg: #f9e2e0;
+      --input-bg: #ffffff;
+      --bar-bg: rgba(246, 243, 237, 0.95);
+    }
+
+    @media (prefers-color-scheme: light) {
+      [data-theme="auto"] {
+        --bg: #f6f3ed;
+        --surface: #efeae1;
+        --inner-card: #ffffff;
+        --outer-frame: #2f241d;
+        --inner-frame: #d8cfc2;
+        --text: #1f1712;
+        --muted: #6e6258;
+        --accent: #2f241d;
+        --accent-text: #f6f3ed;
+        --ok: #1e7e46;
+        --ok-bg: #e1f3e8;
+        --warn: #9e6305;
+        --warn-bg: #fbf0d9;
+        --danger: #a9281d;
+        --danger-bg: #f9e2e0;
+        --input-bg: #ffffff;
+        --bar-bg: rgba(246, 243, 237, 0.95);
+      }
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 108px; font-size: 15px; transition: background 0.2s, color 0.2s; }
+
+    /* Header */
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .theme-btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--outer-frame);
+      padding: 6px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+
+    /* Tabs */
+    .nav-tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--inner-frame); padding-bottom: 8px; }
+    .nav-tabs button {
+      background: transparent; color: var(--muted); border: none; padding: 6px 12px;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; border-radius: 8px; position: relative;
+    }
+    .nav-tabs button.active { color: var(--text); background: var(--surface); border: 1px solid var(--outer-frame); }
+
+    /* Filtri Reparto */
+    .dept-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+    .dept-scroll::-webkit-scrollbar { display: none; }
+    .dept-btn {
+      white-space: nowrap; background: var(--surface); border: 1px solid var(--inner-frame);
+      color: var(--muted); padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .dept-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--outer-frame); }
+
+    /* Pannello Inserimento */
+    .panel {
+      background: var(--surface); border: 1px solid var(--outer-frame); border-radius: 14px;
+      padding: 12px; margin-bottom: 14px; display: grid; gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    }
+    input, select {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--inner-frame); background: var(--input-bg); color: var(--text); font-size: 0.88rem; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--outer-frame); }
+    .row-full { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button.btn {
+      flex: 1; min-width: 100px; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid var(--inner-frame); background: var(--inner-card); color: var(--text);
+      font-weight: 600; font-size: 0.84rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    button.btn-primary { background: var(--accent); color: var(--accent-text); border: 1px solid var(--outer-frame); }
+    button.btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+
+    .file-wrap { position: relative; overflow: hidden; display: inline-flex; flex: 1; min-width: 110px; }
+    .file-wrap input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    .small-status { font-size: 0.78rem; color: var(--muted); margin: -6px 0 10px; min-height: 16px; }
+
+    /* DOPPIA CORNICE ELEGANTE PER OGNI PRODOTTO */
+    .items-container { display: flex; flex-direction: column; gap: 14px; }
+    .outer-frame {
+      padding: 4px; /* Spazio tra le due cornici */
+      border: 1px solid var(--outer-frame);
+      border-radius: 16px;
+      background: var(--bg);
+    }
+    .inner-card {
+      background: var(--inner-card);
+      border: 1px solid var(--inner-frame);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-top { display: flex; gap: 12px; align-items: center; }
+    .product-photo {
+      width: 64px; height: 64px; border-radius: 9px; object-fit: cover;
+      background: var(--surface); border: 1px solid var(--inner-frame);
+      display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.3rem; flex-shrink: 0;
+    }
+    .info-col { flex: 1; min-width: 0; }
+    .dept-tag { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--outer-frame); }
+    .product-title { margin: 1px 0 3px; font-size: 0.98rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meta-line { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 10px; }
+    .stock-line { font-size: 0.8rem; margin-top: 3px; }
+
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); }
+    .badge-nutri { background: var(--surface); color: var(--text); border: 1px solid var(--inner-frame); cursor: pointer; }
+
+    .nutri-box {
+      background: var(--surface); border: 1px solid var(--inner-frame); border-radius: 8px;
+      padding: 8px 10px; font-size: 0.78rem; color: var(--muted);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 4px 10px;
+    }
+    .nutri-box strong { color: var(--text); }
+
+    .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+    .price-tag { font-size: 0.92rem; font-weight: 700; }
+    .qty-stepper { display: flex; align-items: center; border: 1px solid var(--outer-frame); border-radius: 8px; overflow: hidden; background: var(--surface); }
+    .qty-stepper button { background: transparent; color: var(--text); border: none; width: 34px; height: 34px; font-size: 1.15rem; font-weight: 600; cursor: pointer; }
+    .qty-val { width: 30px; text-align: center; font-weight: 700; font-size: 0.92rem; }
+
+    .card-footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px dashed var(--inner-frame); padding-top: 6px; }
+    .link-btn { background: transparent; border: none; color: var(--muted); font-size: 0.76rem; cursor: pointer; padding: 2px 4px; }
+    .link-btn:hover { color: var(--text); }
+
+    /* Lista Spesa */
+    .list-item {
+      padding: 4px; border: 1px solid var(--outer-frame); border-radius: 14px; background: var(--bg); margin-bottom: 10px;
+    }
+    .list-inner {
+      background: var(--inner-card); border: 1px solid var(--inner-frame); border-radius: 10px;
+      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .list-item.checked { opacity: 0.45; text-decoration: line-through; }
+
+    /* Barra inferiore fissa */
+    .summary-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--bar-bg);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--outer-frame); padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; z-index: 40;
+    }
+    .summary-text { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+    .summary-text strong { font-size: 0.98rem; color: var(--text); }
+
+    /* Modale Scanner */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.86); z-index: 60;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--outer-frame); border-radius: 16px;
+      width: 100%; max-width: 420px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>ScortaFacile</h1>
+      <div class="subtitle">Inventario e scorte ristorante</div>
+    </div>
+    <div class="header-actions">
+      <button class="theme-btn" id="themeToggle" onclick="cycleTheme()">◐ Auto</button>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button id="tabMagazzino" class="active" onclick="switchView('magazzino')">Magazzino</button>
+    <button id="tabSpesa" onclick="switchView('spesa')">Lista Spesa</button>
+    <button id="tabFatture" onclick="switchView('fatture')">Fatture</button>
+  </nav>
+
+  <!-- MAGAZZINO -->
+  <section id="viewMagazzino">
+    <div class="dept-scroll" id="deptTabs"></div>
+
+    <div class="panel">
+      <input id="itemName" placeholder="Nome prodotto (es. Pomodoro pelato)">
+      <select id="itemDept">
+        <option>Pulizia</option>
+        <option>Cella Principale</option>
+        <option>Cella Secondaria</option>
+        <option>Pizzeria</option>
+        <option>Cucina</option>
+      </select>
+      <input id="itemLot" placeholder="Lotto (es. L2418B)">
+      <input id="itemExp" placeholder="Scadenza (es. 12/2026)">
+      <input id="itemBarcode" placeholder="Codice a barre EAN">
+      <input id="itemQty" type="number" min="0" placeholder="Giacenza" value="1">
+      <input id="itemMin" type="number" min="0" placeholder="Scorta min" value="3">
+      <input id="itemPrice" type="number" min="0" step="0.01" placeholder="Prezzo €" value="0">
+
+      <div class="row-full">
+        <button class="btn" type="button" onclick="openScanner()">🔍 Barcode + Torcia</button>
+        <div class="file-wrap">
+          <button class="btn" type="button">🏷️ Leggi Lotto/Scad.</button>
+          <input type="file" accept="image/*" capture="environment" onchange="scanLabelOCR(this)">
+        </div>
+      </div>
+      <div class="row-full">
+        <div class="file-wrap">
+          <button class="btn" type="button">📷 Foto Prodotto</button>
+          <input id="itemPhoto" type="file" accept="image/*" capture="environment" onchange="previewProductPhoto(this)">
+        </div>
+        <button class="btn btn-primary" type="button" onclick="addItem()">+ Aggiungi Prodotto</button>
+      </div>
+    </div>
+    <div id="statusMsg" class="small-status"></div>
+
+    <div class="items-container" id="itemsGrid"></div>
+  </section>
+
+  <!-- LISTA SPESA -->
+  <section id="viewSpesa" class="hidden">
+    <div class="panel">
+      <input id="manualName" placeholder="Aggiungi al volo (es. Carta forno)">
+      <input id="manualQty" type="number" min="1" placeholder="Quantità" value="1">
+      <input id="manualPrice" type="number" min="0" step="0.01" placeholder="Prezzo €" value="0">
+      <button class="btn btn-primary" type="button" onclick="addManualShopping()">+ Aggiungi al volo</button>
+    </div>
+    <div class="row-full" style="margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="copyShoppingList()">📋 Copia per WhatsApp</button>
+      <button class="btn btn-danger" onclick="clearCheckedManual()">Elimina spuntati</button>
+    </div>
+    <div id="shoppingList"></div>
+  </section>
+
+  <!-- FATTURE -->
+  <section id="viewFatture" class="hidden">
+    <div class="panel">
+      <input id="invSupplier" placeholder="Fornitore / Nota">
+      <input id="invDate" type="date">
+      <input id="invTotal" type="number" min="0" step="0.01" placeholder="Totale €">
+      <div class="row-full">
+        <div class="file-wrap">
+          <button class="btn" type="button">🧾 Foto Fattura</button>
+          <input id="invPhoto" type="file" accept="image/*" capture="environment" onchange="previewInvoicePhoto(this)">
+        </div>
+        <button class="btn btn-primary" type="button" onclick="addInvoice()">Salva Fattura</button>
+      </div>
+    </div>
+    <div id="invStatus" class="small-status"></div>
+    <div class="items-container" id="invoicesGrid"></div>
+  </section>
+
+  <!-- BARRA FISSA IN BASSO -->
+  <div class="summary-bar">
+    <div class="summary-text">
+      <span id="lowCount">Sotto scorta: 0 prodotti</span>
+      <strong id="estimateTotal">Stima spesa: € 0.00</strong>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn" style="flex:0; min-width:auto; padding:8px 10px;" onclick="copyShoppingList()">Copia</button>
+      <button class="btn btn-primary" style="flex:0; min-width:auto; padding:8px 12px;" onclick="switchView('spesa')">Lista Spesa</button>
+    </div>
+  </div>
+
+  <!-- MODALE SCANNER CON TORCIA -->
+  <div id="scannerModal" class="modal hidden">
+    <div class="modal-box">
+      <strong>Scanner Codice a Barre</strong>
+      <div id="reader"></div>
+      <div id="scannerMsg" class="small-status" style="margin:0;">Inquadra il codice a barre dell'etichetta...</div>
+      <div class="row-full">
+        <button class="btn" id="torchBtn" type="button" onclick="toggleTorch()">🔦 Torcia</button>
+        <div class="file-wrap">
+          <button class="btn" type="button">🖼️ Da foto</button>
+          <input type="file" accept="image/*" capture="environment" onchange="scanBarcodeFromFile(this)">
+        </div>
+        <button class="btn btn-danger" type="button" onclick="closeScanner()">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEPTS = ["Tutti", "Pulizia", "Cella Principale", "Cella Secondaria", "Pizzeria", "Cucina"];
+    const KEY_ITEMS = "scortafacile_items_v4";
+    const KEY_MANUAL = "scortafacile_manual_v4";
+    const KEY_INVOICES = "scortafacile_invoices_v4";
+    const KEY_THEME = "scortafacile_theme_v4";
+
+    let activeDept = "Tutti";
+    let pendingPhoto = "";
+    let pendingNutrition = null;
+    let pendingInvoicePhoto = "";
+    let html5Qr = null;
+    let torchOn = false;
+
+    let items = JSON.parse(localStorage.getItem(KEY_ITEMS) || "null") || [
+      { id: 1, name: "Pomodoro Pelato 2.5kg", dept: "Pizzeria", qty: 4, min: 8, price: 4.5, lot: "L2418B", exp: "12/2026", barcode: "", photo: "", nutrition: null },
+      { id: 2, name: "Mozzarella Fior di Latte 1kg", dept: "Cella Principale", qty: 12, min: 10, price: 7.2, lot: "L2502A", exp: "01/2027", barcode: "", photo: "", nutrition: null },
+      { id: 3, name: "Farina Tipo 00 25kg", dept: "Cucina", qty: 2, min: 5, price: 22.5, lot: "L2409C", exp: "09/2027", barcode: "", photo: "", nutrition: null },
+      { id: 4, name: "Sgrassatore Cucina 750ml", dept: "Pulizia", qty: 8, min: 4, price: 2.8, lot: "L2433", exp: "-", barcode: "", photo: "", nutrition: null }
+    ];
+    let manualList = JSON.parse(localStorage.getItem(KEY_MANUAL) || "[]");
+    let invoices = JSON.parse(localStorage.getItem(KEY_INVOICES) || "[]");
+
+    // --- TEMA (Auto / Scuro / Chiaro) ---
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem(KEY_THEME, theme);
+      const labels = { auto: "◐ Auto", dark: "🌙 Scuro", light: "☀️ Chiaro" };
+      document.getElementById("themeToggle").textContent = labels[theme] || "◐ Auto";
+    }
+    function cycleTheme() {
+      const order = ["auto", "dark", "light"];
+      const current = localStorage.getItem(KEY_THEME) || "auto";
+      applyTheme(order[(order.indexOf(current) + 1) % order.length]);
+    }
+    applyTheme(localStorage.getItem(KEY_THEME) || "auto");
+
+    function saveAll() {
+      localStorage.setItem(KEY_ITEMS, JSON.stringify(items));
+      localStorage.setItem(KEY_MANUAL, JSON.stringify(manualList));
+      localStorage.setItem(KEY_INVOICES, JSON.stringify(invoices));
+      renderAll();
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
+    function switchView(view) {
+      document.getElementById("viewMagazzino").classList.toggle("hidden", view !== "magazzino");
+      document.getElementById("viewSpesa").classList.toggle("hidden", view !== "spesa");
+      document.getElementById("viewFatture").classList.toggle("hidden", view !== "fatture");
+      document.getElementById("tabMagazzino").classList.toggle("active", view === "magazzino");
+      document.getElementById("tabSpesa").classList.toggle("active", view === "spesa");
+      document.getElementById("tabFatture").classList.toggle("active", view === "fatture");
+      renderAll();
+    }
+
+    function readImage(input, maxW, callback) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          callback(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function previewProductPhoto(input) {
+      readImage(input, 380, dataUrl => {
+        pendingPhoto = dataUrl;
+        setStatus("Foto prodotto pronta ✓");
+      });
+    }
+
+    function previewInvoicePhoto(input) {
+      readImage(input, 850, dataUrl => {
+        pendingInvoicePhoto = dataUrl;
+        document.getElementById("invStatus").textContent = "Foto fattura pronta ✓";
+      });
+    }
+
+    // --- SCANNER BARCODE (html5-qrcode) + TORCIA + OPEN FOOD FACTS ---
+    async function openScanner() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      document.getElementById("scannerMsg").textContent = "Avvio fotocamera...";
+      torchOn = false;
+
+      if (!html5Qr) {
+        html5Qr = new Html5Qrcode("reader");
+      }
+      try {
+        await html5Qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 150 } },
+          onBarcodeScanned,
+          () => {}
+        );
+        document.getElementById("scannerMsg").textContent = "Inquadra il codice a barre...";
+      } catch (err) {
+        document.getElementById("scannerMsg").textContent = "Fotocamera non avviata: usa il pulsante 'Da foto'.";
+      }
+    }
+
+    async function toggleTorch() {
+      try {
+        const video = document.querySelector("#reader video");
+        if (!video || !video.srcObject) {
+          document.getElementById("scannerMsg").textContent = "Apri prima la fotocamera per la torcia.";
+          return;
+        }
+        const track = video.srcObject.getVideoTracks()[0];
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (!caps.torch) {
+          document.getElementById("scannerMsg").textContent = "Torcia web non supportata su questo browser/iPhone: usa la torcia del Centro di Controllo o 'Da foto' col flash.";
+          return;
+        }
+        torchOn = !torchOn;
+        await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        document.getElementById("torchBtn").textContent = torchOn ? "🔦 Torcia ON" : "🔦 Torcia";
+      } catch (e) {
+        document.getElementById("scannerMsg").textContent = "Impossibile accendere la torcia qui.";
+      }
+    }
+
+    async function scanBarcodeFromFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      document.getElementById("scannerMsg").textContent = "Lettura codice dalla foto...";
+      if (!html5Qr) html5Qr = new Html5Qrcode("reader");
+      try {
+        const code = await html5Qr.scanFile(file, true);
+        onBarcodeScanned(code);
+      } catch (e) {
+        document.getElementById("scannerMsg").textContent = "Codice non rilevato nella foto. Riprova più vicino.";
+      }
+    }
+
+    async function closeScanner() {
+      try {
+        if (html5Qr && html5Qr.isScanning) {
+          await html5Qr.stop();
+        }
+      } catch (_) {}
+      torchOn = false;
+      document.getElementById("torchBtn").textContent = "🔦 Torcia";
+      document.getElementById("scannerModal").classList.add("hidden");
+    }
+
+    async function onBarcodeScanned(code) {
+      document.getElementById("itemBarcode").value = code;
+      await closeScanner();
+      setStatus("Barcode " + code + " letto! Cerco dati e valori nutrizionali...");
+      fetchOpenFoodFacts(code);
+    }
+
+    async function fetchOpenFoodFacts(code) {
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
+        const data = await res.json();
+        if (data.status === 1 && data.product) {
+          const p = data.product;
+          if (!document.getElementById("itemName").value && p.product_name) {
+            document.getElementById("itemName").value = p.product_name;
+          }
+          if (!pendingPhoto && p.image_front_small_url) {
+            pendingPhoto = p.image_front_small_url;
+          }
+          const n = p.nutriments || {};
+          pendingNutrition = {
+            kcal: n["energy-kcal_100g"] ?? null,
+            fat: n.fat_100g ?? null,
+            satFat: n["saturated-fat_100g"] ?? null,
+            carbs: n.carbohydrates_100g ?? null,
+            sugars: n.sugars_100g ?? null,
+            protein: n.proteins_100g ?? null,
+            salt: n.salt_100g ?? null
+          };
+          setStatus("Prodotto e valori nutrizionali caricati da Open Food Facts ✓");
+        } else {
+          setStatus("Barcode salvato. Prodotto non trovato su Open Food Facts: inserisci nome a mano.");
+        }
+      } catch (e) {
+        setStatus("Barcode salvato. Nessuna connessione per Open Food Facts.");
+      }
+    }
+
+    // --- OCR LOTTO E SCADENZA (Tesseract.js) ---
+    async function scanLabelOCR(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      setStatus("Lettura lotto e scadenza in corso (attendi qualche secondo)...");
+      try {
+        const result = await Tesseract.recognize(file, "ita+eng");
+        const text = result.data.text || "";
+
+        // Cerca data (es. 12/2026 o 15/03/2027)
+        const dateMatch = text.match(/(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{2,4})|(\d{2}[\/\-\.]\d{4})/);
+        if (dateMatch) document.getElementById("itemExp").value = dateMatch[0];
+
+        // Cerca lotto (es. L2418B, Lotto: 1234, L. 998)
+        const lotMatch = text.match(/(?:LOTTO|LOT|L\.?)\s*[:\-]?\s*([A-Z0-9\-\/]{3,})/i);
+        if (lotMatch) document.getElementById("itemLot").value = lotMatch[1];
+
+        if (dateMatch || lotMatch) {
+          setStatus("OCR completato: controlla Lotto e Scadenza prima di salvare ✓");
+        } else {
+          setStatus("Testo non chiaro: inserisci Lotto/Scadenza a mano.");
+        }
+      } catch (e) {
+        setStatus("Errore OCR: inserisci Lotto e Scadenza manualmente.");
+      }
+    }
+
+    // --- CRUD PRODOTTI ---
+    function addItem() {
+      const name = document.getElementById("itemName").value.trim();
+      if (!name) return alert("Inserisci almeno il nome del prodotto.");
+      items.unshift({
+        id: Date.now(),
+        name,
+        dept: document.getElementById("itemDept").value,
+        lot: document.getElementById("itemLot").value.trim() || "-",
+        exp: document.getElementById("itemExp").value.trim() || "-",
+        barcode: document.getElementById("itemBarcode").value.trim(),
+        qty: Math.max(0, Number(document.getElementById("itemQty").value) || 0),
+        min: Math.max(0, Number(document.getElementById("itemMin").value) || 0),
+        price: Math.max(0, Number(document.getElementById("itemPrice").value) || 0),
+        photo: pendingPhoto,
+        nutrition: pendingNutrition
+      });
+      ["itemName", "itemLot", "itemExp", "itemBarcode"].forEach(id => document.getElementById(id).value = "");
+      pendingPhoto = "";
+      pendingNutrition = null;
+      setStatus("Prodotto aggiunto ✓");
+      saveAll();
+    }
+
+    function changeQty(id, delta) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      it.qty = Math.max(0, it.qty + delta);
+      saveAll();
+    }
+
+    function editItemDetails(id) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      const newLot = prompt("Lotto per " + it.name + ":", it.lot);
+      if (newLot !== null) it.lot = newLot.trim() || "-";
+      const newExp = prompt("Scadenza per " + it.name + ":", it.exp);
+      if (newExp !== null) it.exp = newExp.trim() || "-";
+      const newPrice = prompt("Prezzo (€) per " + it.name + ":", it.price.toFixed(2));
+      if (newPrice !== null) {
+        const num = parseFloat(newPrice.replace(",", "."));
+        if (!isNaN(num) && num >= 0) it.price = num;
+      }
+      saveAll();
+    }
+
+    function toggleNutrition(id) {
+      const el = document.getElementById("nutri-" + id);
+      if (el) el.classList.toggle("hidden");
+    }
+
+    function removeItem(id) {
+      if (confirm("Eliminare questo prodotto?")) {
+        items = items.filter(x => x.id !== id);
+        saveAll();
+      }
+    }
+
+    // --- LISTA SPESA ---
+    function addManualShopping() {
+      const name = document.getElementById("manualName").value.trim();
+      if (!name) return;
+      manualList.push({
+        id: Date.now(),
+        name,
+        qty: Math.max(1, Number(document.getElementById("manualQty").value) || 1),
+        price: Math.max(0, Number(document.getElementById("manualPrice").value) || 0),
+        done: false
+      });
+      document.getElementById("manualName").value = "";
+      saveAll();
+    }
+
+    function toggleManual(id) {
+      const m = manualList.find(x => x.id === id);
+      if (!m) return;
+      m.done = !m.done;
+      saveAll();
+    }
+
+    function clearCheckedManual() {
+      manualList = manualList.filter(x => !x.done);
+      saveAll();
+    }
+
+    function copyShoppingList() {
+      const lowItems = items.filter(x => x.qty < x.min);
+      const lines = ["🛒 LISTA SPESA SCORTAFACILE:"];
+      lowItems.forEach(x => {
+        const buy = Math.max(1, x.min - x.qty);
+        lines.push(`• ${x.name} (${x.dept}): ${buy} pz [Lotto: ${x.lot}] (~€ ${(buy * x.price).toFixed(2)})`);
+      });
+      manualList.filter(x => !x.done).forEach(m => {
+        lines.push(`• ${m.name} (extra): ${m.qty} pz (~€ ${(m.qty * m.price).toFixed(2)})`);
+      });
+      const text = lines.join("\n");
+      navigator.clipboard?.writeText(text).then(
+        () => alert("Lista copiata! Incollala su WhatsApp."),
+        () => prompt("Copia la lista:", text)
+      );
+    }
+
+    // --- FATTURE ---
+    function addInvoice() {
+      const supplier = document.getElementById("invSupplier").value.trim() || "Fornitore";
+      const date = document.getElementById("invDate").value || new Date().toISOString().slice(0, 10);
+      const total = Math.max(0, Number(document.getElementById("invTotal").value) || 0);
+      invoices.unshift({ id: Date.now(), supplier, date, total, photo: pendingInvoicePhoto });
+      document.getElementById("invSupplier").value = "";
+      document.getElementById("invTotal").value = "";
+      pendingInvoicePhoto = "";
+      document.getElementById("invStatus").textContent = "Fattura salvata ✓";
+      saveAll();
+    }
+
+    function removeInvoice(id) {
+      if (confirm("Eliminare questa fattura?")) {
+        invoices = invoices.filter(x => x.id !== id);
+        saveAll();
+      }
+    }
+
+    // --- RENDER ---
+    function renderAll() {
+      // Tabs reparti
+      const tabsEl = document.getElementById("deptTabs");
+      tabsEl.innerHTML = "";
+      DEPTS.forEach(d => {
+        const b = document.createElement("button");
+        b.textContent = d;
+        b.className = "dept-btn" + (d === activeDept ? " active" : "");
+        b.onclick = () => { activeDept = d; renderAll(); };
+        tabsEl.appendChild(b);
+      });
+
+      // Prodotti con doppia cornice
+      const grid = document.getElementById("itemsGrid");
+      grid.innerHTML = "";
+      const filtered = activeDept === "Tutti" ? items : items.filter(x => x.dept === activeDept);
+
+      filtered.forEach(it => {
+        const isLow = it.qty < it.min;
+        const n = it.nutrition;
+        const hasNutri = n && (n.kcal != null || n.carbs != null || n.protein != null || n.fat != null);
+
+        const wrap = document.createElement("div");
+        wrap.className = "outer-frame";
+        wrap.innerHTML = `
+          <div class="inner-card">
+            <div class="card-top">
+              ${it.photo
+                ? `<img class="product-photo" src="${it.photo}" alt="${it.name}">`
+                : `<div class="product-photo">📦</div>`}
+              <div class="info-col">
+                <div class="dept-tag">${it.dept}</div>
+                <div class="product-title">${it.name}</div>
+                <div class="meta-line">
+                  <span>Lotto: <strong>${it.lot || "-"}</strong></span>
+                  <span>Scad: <strong>${it.exp || "-"}</strong></span>
+                </div>
+                <div class="stock-line">Giacenza: <strong>${it.qty}</strong> / Min: ${it.min}</div>
+                <div class="badge-row">
+                  ${isLow
+                    ? `<span class="badge badge-warn">⚠ Sotto scorta (-${it.min - it.qty})</span>`
+                    : `<span class="badge badge-ok">✓ In regola</span>`}
+                  ${hasNutri
+                    ? `<button class="badge badge-nutri" onclick="toggleNutrition(${it.id})">📊 Valori nutrizionali</button>`
+                    : ``}
+                </div>
+              </div>
+              <div class="right-col">
+                <div class="price-tag">€ ${Number(it.price).toFixed(2)}</div>
+                <div class="qty-stepper">
+                  <button onclick="changeQty(${it.id}, -1)">−</button>
+                  <div class="qty-val">${it.qty}</div>
+                  <button onclick="changeQty(${it.id}, 1)">+</button>
+                </div>
+              </div>
+            </div>
+            ${hasNutri ? `
+              <div id="nutri-${it.id}" class="nutri-box hidden">
+                <div><strong>Kcal:</strong> ${n.kcal ?? "-"}</div>
+                <div><strong>Grassi:</strong> ${n.fat ?? "-"} g</div>
+                <div><strong>Saturi:</strong> ${n.satFat ?? "-"} g</div>
+                <div><strong>Carbo:</strong> ${n.carbs ?? "-"} g</div>
+                <div><strong>Zuccheri:</strong> ${n.sugars ?? "-"} g</div>
+                <div><strong>Proteine:</strong> ${n.protein ?? "-"} g</div>
+                <div><strong>Sale:</strong> ${n.salt ?? "-"} g</div>
+              </div>
+            ` : ""}
+            <div class="card-footer">
+              <button class="link-btn" onclick="editItemDetails(${it.id})">✏️ Lotto / Scad. / Prezzo</button>
+              <button class="link-btn" onclick="removeItem(${it.id})">🗑 Elimina</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(wrap);
+      });
+
+      // Lista spesa
+      const listEl = document.getElementById("shoppingList");
+      listEl.innerHTML = "";
+      const lowItems = items.filter(x => x.qty < x.min);
+      let estimate = 0;
+
+      lowItems.forEach(x => {
+        const buy = Math.max(1, x.min - x.qty);
+        const sub = buy * x.price;
+        estimate += sub;
+        const row = document.createElement("div");
+        row.className = "list-item";
+        row.innerHTML = `
+          <div class="list-inner">
+            <div>
+              <strong>${x.name}</strong>
+              <div class="meta-line">${x.dept} · Lotto: ${x.lot} · Da prendere: ${buy}</div>
+            </div>
+            <strong>€ ${sub.toFixed(2)}</strong>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      manualList.forEach(m => {
+        const sub = m.qty * m.price;
+        if (!m.done) estimate += sub;
+        const row = document.createElement("div");
+        row.className = "list-item" + (m.done ? " checked" : "");
+        row.innerHTML = `
+          <div class="list-inner" onclick="toggleManual(${m.id})" style="cursor:pointer;">
+            <div>
+              <strong>${m.done ? "☑" : "☐"} ${m.name}</strong>
+              <div class="meta-line">Extra al volo · Qtà: ${m.qty}</div>
+            </div>
+            <strong>€ ${sub.toFixed(2)}</strong>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      // Fatture
+      const invEl = document.getElementById("invoicesGrid");
+      invEl.innerHTML = "";
+      invoices.forEach(inv => {
+        const wrap = document.createElement("div");
+        wrap.className = "outer-frame";
+        wrap.innerHTML = `
+          <div class="inner-card">
+            <div class="card-top">
+              ${inv.photo ? `<img class="product-photo" src="${inv.photo}" alt="Fattura">` : `<div class="product-photo">🧾</div>`}
+              <div class="info-col">
+                <div class="product-title">${inv.supplier}</div>
+                <div class="meta-line">Data: ${inv.date}</div>
+              </div>
+              <div class="right-col">
+                <div class="price-tag">€ ${Number(inv.total).toFixed(2)}</div>
+                <button class="link-btn" onclick="removeInvoice(${inv.id})">🗑 Elimina</button>
+              </div>
+            </div>
+          </div>
+        `;
+        invEl.appendChild(wrap);
+      });
+
+      // Barra riepilogo
+      document.getElementById("lowCount").textContent = `Sotto scorta: ${lowItems.length} prodotti`;
+      document.getElementById("estimateTotal").textContent = `Stima spesa: € ${estimate.toFixed(2)}`;
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
